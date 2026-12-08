@@ -1,10 +1,13 @@
 """Own the 3DxWare COM session on one message-pumping thread."""
 import ctypes as C
+import platform
 from pathlib import Path
 
 
 class Driver:
     def __init__(self):
+        if platform.system() != "Windows" or C.sizeof(C.c_void_p) != 8:
+            raise RuntimeError("This plugin requires 64-bit Windows and the 3DxWare driver.")
         self.dll = C.CDLL(str(Path(__file__).with_name("spacemouse_bridge.dll")))
         self.handle = C.c_void_p()
         self.kind = C.c_long()
@@ -20,7 +23,13 @@ class Driver:
     @staticmethod
     def check(result):
         if result<0:
-            raise OSError(f"3DxWare 0x{result & 0xffffffff:08X}")
+            code = result & 0xffffffff
+            hint = {
+                0x80040154: "3DxWare interface not registered. Install or repair 64-bit 3DxWare.",
+                0x800401F3: "3DxWare interface not found. Install or repair 64-bit 3DxWare.",
+                0x8007048F: "Device disconnected. Check the device in 3Dconnexion Settings.",
+            }.get(code, "Check the device in 3Dconnexion Settings, then retry.")
+            raise OSError(f"{hint} (0x{code:08X})")
 
     def open(self):
         self.check(self.dll.sm_open(C.byref(self.handle),C.byref(self.kind)))

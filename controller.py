@@ -29,6 +29,7 @@ class Controller:
         self.enabled = True
         self.status = "Starting"
         self.stop_event = Event()
+        self.retry = Event()
         self.lock = Lock()
         self.queued = False
         self.latest = None
@@ -68,6 +69,7 @@ class Controller:
 
     def stop(self):
         self.stop_event.set()
+        self.retry.set()
         if self.thread.is_alive():
             self.thread.join(1.5)
 
@@ -112,6 +114,10 @@ class Controller:
                 d = Driver()
                 self.driver = d
                 while not self.stop_event.is_set():
+                    if self.retry.is_set():
+                        self.retry.clear()
+                        self._sample(None)
+                        d.close()
                     if not self.enabled or not d.dll.sm_foreground():
                         self._sample(None)
                         d.close()
@@ -120,10 +126,13 @@ class Controller:
                         continue
                     if not d.handle:
                         d.open()
-                        model = "SpaceMouse Enterprise" if d.kind.value == 0xC633 else f"3Dconnexion (0x{d.kind.value:04X})"
-                        self.status = f"Connected: {model}"
+                        model = "SpaceMouse Enterprise" if d.kind.value == 0xC633 else f"SpaceMouse (0x{d.kind.value:04X})"
+                        self.status = f"Connected: {model}" if d.kind.value else "3DxWare ready: move the cap to verify input"
                     s = self.settings
-                    self._sample(shape(d.read(), s))
+                    raw = d.read()
+                    if not d.kind.value and any(raw):
+                        self.status = "Connected: SpaceMouse (motion confirmed)"
+                    self._sample(shape(raw, s))
                     self.stop_event.wait(.008)
             except Exception as exc:
                 self.status = f"Waiting for 3DxWare: {exc}"
@@ -132,4 +141,5 @@ class Controller:
                 if d is not None:
                     d.close()
                 self.driver = None
-            self.stop_event.wait(1.5)
+            self.retry.wait(1.5)
+            self.retry.clear()

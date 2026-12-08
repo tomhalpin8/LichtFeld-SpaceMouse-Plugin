@@ -1,4 +1,4 @@
-# SpaceMouse Navigator for LichtFeld Studio
+# SpaceMouse for LichtFeld Studio
 
 Navigate the main viewport with a 3Dconnexion cap. This Windows x64 plugin uses
 the installed 3DxWare driver directly. It does not simulate mouse drags, modify
@@ -14,10 +14,18 @@ the cap. For a manual install, download the **win64 ZIP** from
 With LichtFeld closed, extract the distribution ZIP into
 `%USERPROFILE%\.lichtfeld\plugins`. The manifest should end up at
 `plugins\spacemouse\pyproject.toml`. In LichtFeld's Plugin Manager load
-**SpaceMouse Navigator** and select **Load on Startup** if desired. As for
+**SpaceMouse** (shown as `spacemouse` in some host versions) and select **Load on Startup** if desired. As for
 other plugins, the host must have a working bundled Python and uv.
 
 ## Navigate
+
+**No device selection is needed in Preferences > Gamepad.** That picker is
+separate from the plugin. Confirm the cap works in 3Dconnexion Settings, load
+the plugin, open its SpaceMouse tab and focus the viewport. Click **Reconnect
+SpaceMouse** after plugging in a device or restarting 3DxWare. If the panel
+shows a driver error, include its full status, your OS, driver version and
+SpaceMouse model when reporting it. A working driver sensor can navigate even
+when 3DxWare does not identify the model. Linux and macOS are not supported.
 
 Focus LichtFeld and open the **SpaceMouse** tab. **Connected** means the
 driver has acquired the device. Navigation also works with another tab selected.

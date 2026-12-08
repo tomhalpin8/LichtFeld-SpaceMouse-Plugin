@@ -23,6 +23,7 @@ API int sm_foreground() {
 // All session calls run on the same dedicated STA, never the renderer thread.
 API HRESULT sm_open(Session** out, long* type) {
     *out = nullptr;
+    *type = 0;
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(hr)) return hr;
     auto* s = new (std::nothrow) Session();
@@ -36,9 +37,13 @@ API HRESULT sm_open(Session** out, long* type) {
         hr = s->device->Connect();
         s->connected = SUCCEEDED(hr);
     }
+    VARIANT_BOOL connected = VARIANT_FALSE;
+    if (SUCCEEDED(hr)) hr = s->device->get_IsConnected(&connected);
+    if (SUCCEEDED(hr) && !connected) hr = HRESULT_FROM_WIN32(ERROR_DEVICE_NOT_CONNECTED);
     if (SUCCEEDED(hr)) hr = s->device->get_Sensor(&s->sensor);
-    if (SUCCEEDED(hr)) hr = s->device->get_Type(type);
-    if (SUCCEEDED(hr) && !*type) hr = HRESULT_FROM_WIN32(ERROR_DEVICE_NOT_CONNECTED);
+    if (SUCCEEDED(hr) && !s->sensor) hr = E_NOINTERFACE;
+    // Device type is optional metadata. Read motion even on an unidentified model.
+    if (SUCCEEDED(hr) && FAILED(s->device->get_Type(type))) *type = 0;
     if (FAILED(hr)) { delete s; CoUninitialize(); return hr; }
     *out = s;
     return S_OK;

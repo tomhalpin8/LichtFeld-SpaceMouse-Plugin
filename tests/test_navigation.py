@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 from time import monotonic
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 # LichtFeld loads the repository root as a package using its manifest name.
 root = Path(__file__).resolve().parents[1]
@@ -16,6 +16,7 @@ package = sys.modules["spacemouse"] = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(package)
 
 from spacemouse.controller import Controller
+from spacemouse.driver import Driver
 from spacemouse.navigation import Settings, cross, dot, shape, step, sub, unit
 
 E, T, U = (0., 0., 5.), (0., 0., 0.), (0., 1., 0.)
@@ -114,6 +115,33 @@ class Navigation(unittest.TestCase):
     def test_persistence(self):
         self.c.save(replace(S,mode="Fly",move=.6))
         self.assertEqual(Controller(self.host,self.path).settings,self.c.settings)
+
+    def test_driver_errors_explain_next_step(self):
+        for code, message in ((0x80040154, "Install or repair"), (0x8007048F, "disconnected")):
+            with self.assertRaisesRegex(OSError, message):
+                Driver.check(code - 2**32)
+
+    def test_unidentified_device_and_reconnect(self):
+        controller = self.c
+        d = Mock(handle=False, kind=NS(value=0))
+        d.dll.sm_foreground.return_value = True
+        d.open.side_effect = lambda: setattr(d, "handle", True)
+        d.close.side_effect = lambda: setattr(d, "handle", False)
+        statuses = []
+        def read():
+            statuses.append(controller.status)
+            if len(statuses) == 1:
+                controller.retry.set()
+            if len(statuses) == 3:
+                controller.stop_event.set()
+                controller.retry.set()
+            return (50.,0.,0.,0.,0.,0.)
+        d.read.side_effect = read
+        with patch("spacemouse.controller.Driver", return_value=d):
+            controller._run()
+        self.assertEqual(d.open.call_count, 2)
+        self.assertIn("move the cap", statuses[0])
+        self.assertIn("motion confirmed", statuses[-1])
 
     def test_coalescing_and_release(self):
         self.c._sample(YAW)

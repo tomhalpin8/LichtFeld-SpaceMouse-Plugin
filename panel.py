@@ -22,8 +22,11 @@ class SpaceMousePanel(lf.ui.Panel):
         c = _controller
         if c is None:
             return
-        ui.heading("SpaceMouse Navigator")
+        ui.heading("SpaceMouse")
         ui.text_wrapped(c.status)
+        ui.text_wrapped("Input: automatic via 3DxWare (not the Gamepad picker).")
+        if ui.button("Reconnect SpaceMouse"):
+            c.retry.set()
         if c.warning:
             ui.text_wrapped(c.warning)
         changed, enabled = ui.checkbox("Navigation enabled", c.enabled)
